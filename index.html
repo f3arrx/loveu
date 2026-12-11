@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Senin için ♥</title>
+<meta name="claude:search" content="A romantic full-screen love page for phones: a glowing heart made of thousands of light particles flies together, beats like a real heartbeat, and is surrounded by rising rose petals, tiny roses, sparks and hearts. A short Turkish love poem fades in line by line under the heart, with background music that starts on tap. Dark, cinematic, particle animation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0206;--rose:#ff758f;--soft:#ffd6df}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{font-family:'Cormorant Garamond',Georgia,serif;color:var(--soft)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  padding:0 24px calc(14vh + env(safe-area-inset-bottom));text-align:center;cursor:pointer;z-index:5;
+  transition:opacity 1.4s ease}
+#start.gone{opacity:0;pointer-events:none}
+#start .hi{font-size:clamp(26px,8vw,40px);font-style:italic;font-weight:600;letter-spacing:.02em;
+  text-shadow:0 0 24px rgba(255,80,120,.55);animation:breathe 2.4s ease-in-out infinite}
+#start .sub{margin-top:10px;font-size:clamp(15px,4vw,19px);font-style:italic;opacity:.65;letter-spacing:.08em}
+@keyframes breathe{0%,100%{opacity:.55;transform:scale(.98)}50%{opacity:1;transform:scale(1.03)}}
+</style>
+<div id="start"><div class="hi">Senin için&nbsp;♥</div><div class="sub">dokun</div></div>
+
+<style>
+#poem{position:fixed;left:0;right:0;bottom:0;z-index:2;text-align:center;pointer-events:none;
+  padding:0 22px calc(5vh + env(safe-area-inset-bottom))}
+#poem p{margin:.35em 0;font-style:italic;font-weight:500;line-height:1.35;font-size:clamp(15px,4.4vw,27px);
+  opacity:0;transform:translateY(10px);filter:blur(6px);
+  transition:opacity 2.2s ease,transform 2.2s ease,filter 2.2s ease;
+  text-shadow:0 0 18px rgba(255,70,110,.55),0 1px 2px rgba(0,0,0,.6)}
+#poem p.on{opacity:1;transform:none;filter:none}
+#poem p.last{margin-top:.9em;font-size:clamp(22px,6.6vw,36px);font-weight:600;color:#fff;
+  text-shadow:0 0 28px rgba(255,60,100,.9),0 0 8px rgba(255,120,150,.7)}
+</style>
+<div id="poem">
+  <p>Ben seni ne kalbimle sevdim ne de akılımla,</p>
+  <p>olur ya, kalp durur, akıl unutur,</p>
+  <p>ben seni ruhumla sevdim,</p>
+  <p>o ne durur, ne de unutur.</p>
+  <p class="last">Seni seviyorum ♥</p>
+</div>
+
+<style>
+#mute{position:fixed;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:6;width:42px;height:42px;border-radius:50%;
+  border:1px solid rgba(255,150,170,.35);background:rgba(40,6,16,.45);color:var(--soft);font-size:20px;line-height:1;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;padding:0}
+#mute.off{opacity:.55;text-decoration:line-through}
+#pick{position:fixed;left:14px;top:calc(14px + env(safe-area-inset-top));z-index:6;display:none;font:italic 15px/1 'Cormorant Garamond',serif;
+  color:var(--soft);opacity:.5;border:1px dashed rgba(255,150,170,.4);border-radius:20px;padding:9px 13px;cursor:pointer}
+#pick input{display:none}
+</style>
+<button id="mute" aria-label="müzik">♪</button>
+<label id="pick">♪ müzik seç<input type="file" accept="audio/*"></label>
+<audio id="song" src="reflections.mp3" loop preload="auto"></audio>
+
+<script>
+(()=>{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const song=document.getElementById('song'),muteBtn=document.getElementById('mute'),pick=document.getElementById('pick');
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W,H,DPR,S,cx,cy,started=false,t0=0,last=performance.now();
+
+/* ---------- сердце из частиц ---------- */
+const N=innerWidth<500?2600:3800;
+const P=[];
+// равномерная заливка: выбираем угол с весом по площади сектора
+const _w=a=>Math.abs(16*Math.pow(Math.sin(a),3)*(-13*Math.sin(a)+10*Math.sin(2*a)+6*Math.sin(3*a)+4*Math.sin(4*a))
+  -(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*48*Math.pow(Math.sin(a),2)*Math.cos(a));
+let _m=0;for(let k=0;k<720;k++)_m=Math.max(_m,_w(k/720*6.2832));
+function areaAngle(){for(;;){const a=Math.random()*6.2832;if(Math.random()*_m<=_w(a))return a;}}
+for(let i=0;i<N;i++){
+  const edge=Math.random()<.32;
+  P.push({a:edge?Math.random()*Math.PI*2:areaAngle(),f:edge?1-Math.random()*.03:Math.sqrt(Math.random()),
+    ph:Math.random()*6.28,sx:Math.random(),sy:Math.random(),d:Math.random()*1.6,
+    sz:Math.random()<.12?2.6:1.5+Math.random()*.9,
+    col:`hsl(${345+Math.random()*18},${80+Math.random()*20}%,${edge?68:48+Math.random()*20}%)`,
+    al:edge?.95:.5+Math.random()*.4});
+}
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  S=Math.min(W*.74/32,H*.37/29);cx=W/2;cy=H*.09+12*S;
+}
+addEventListener('resize',resize);resize();
+
+const beat=e=>{const p=e%1.2;return .075*Math.exp(-(((p-.1)/.07)**2))+.05*Math.exp(-(((p-.38)/.08)**2))};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ease=x=>1-Math.pow(1-x,3);
+const hx=a=>16*Math.pow(Math.sin(a),3);
+const hy=a=>13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);
+
+/* ---------- лепестки, розы, искры ---------- */
+const COL=['#ff4d6d','#e5383b','#ff758f','#c9184a','#ff8fa3','#ffb3c1'];
+const fx=[];
+function spawn(){
+  const r=Math.random(),type=r<.42?'petal':r<.58?'rose':r<.8?'spark':'heart';
+  let x,y,vx,vy,life;
+  if(Math.random()<.55){ // от контура сердца
+    const a=Math.random()*6.283,ox=hx(a)*S,oy=-hy(a)*S;
+    x=cx+ox;y=cy+oy;const L=Math.hypot(ox,oy)||1;
+    vx=ox/L*(14+Math.random()*30);vy=oy/L*(8+Math.random()*16)-(20+Math.random()*40);life=3+Math.random()*3;
+  }else{x=Math.random()*W;y=H+12;vx=(Math.random()-.5)*14;vy=-(30+Math.random()*60);life=(H/Math.abs(vy))*1.1;}
+  fx.push({type,x,y,vx,vy,age:0,life,ph:Math.random()*6.28,rot:Math.random()*6.28,vr:(Math.random()-.5)*2.2,
+    r:type==='rose'?7+Math.random()*7:type==='petal'?5+Math.random()*6:type==='heart'?9+Math.random()*10:2+Math.random()*3,
+    c:COL[(Math.random()*COL.length)|0]});
+}
+function drawFx(f){
+  const k=f.age/f.life,al=Math.min(1,f.age*2.5)*(1-Math.pow(k,3));
+  ctx.globalAlpha=al;ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);
+  if(f.type==='petal'){
+    ctx.fillStyle=f.c;ctx.beginPath();ctx.moveTo(0,-f.r);
+    ctx.bezierCurveTo(f.r*.9,-f.r*.5,f.r*.7,f.r*.7,0,f.r);ctx.bezierCurveTo(-f.r*.7,f.r*.7,-f.r*.9,-f.r*.5,0,-f.r);ctx.fill();
+  }else if(f.type==='rose'){
+    ctx.fillStyle=f.c;ctx.globalAlpha=al*.35;ctx.beginPath();ctx.arc(0,0,f.r,0,6.283);ctx.fill();
+    ctx.globalAlpha=al;ctx.strokeStyle='#ffd6df';ctx.lineWidth=1.1;ctx.beginPath();
+    for(let a=0;a<=12.6;a+=.35){const rr=f.r*a/12.6*(1+.18*Math.sin(a*2.5));const px=Math.cos(a)*rr,py=Math.sin(a)*rr;a?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+    ctx.stroke();
+  }else if(f.type==='spark'){
+    ctx.fillStyle='#ffe3ea';ctx.shadowColor='#ff4d6d';ctx.shadowBlur=8;ctx.beginPath();
+    ctx.moveTo(0,-f.r*2);ctx.lineTo(f.r*.5,0);ctx.lineTo(0,f.r*2);ctx.lineTo(-f.r*.5,0);ctx.closePath();ctx.fill();
+    ctx.rotate(1.5708);ctx.beginPath();ctx.moveTo(0,-f.r*1.4);ctx.lineTo(f.r*.4,0);ctx.lineTo(0,f.r*1.4);ctx.lineTo(-f.r*.4,0);ctx.closePath();ctx.fill();
+  }else{
+    ctx.rotate(-f.rot);ctx.fillStyle=f.c;ctx.font=f.r*1.6+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♥',0,0);
+  }
+  ctx.restore();ctx.globalAlpha=1;ctx.shadowBlur=0;
+}
+
+/* ---------- кадр ---------- */
+let acc=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const e=started?(now-t0)/1000:-1;
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(10,2,6,'+(reduce?1:.3)+')';ctx.fillRect(0,0,W,H);
+
+  const ramp=clamp((e-3.6)/1.5,0,1),sc=1+(e>0?beat(e)*ramp:0);
+  // мягкое свечение за сердцем
+  if(e>0){
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,S*22);
+    const gl=clamp(e/4,0,1)*(.22+beat(e)*ramp*2.2);
+    g.addColorStop(0,`rgba(255,40,90,${gl})`);g.addColorStop(1,'rgba(255,40,90,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
+  ctx.globalCompositeOperation='lighter';
+  const T=now/1000;
+  for(const p of P){
+    const tx=cx+hx(p.a)*p.f*S*sc+Math.sin(T*1.3+p.ph)*.7;
+    const ty=cy-hy(p.a)*p.f*S*sc+Math.cos(T*1.1+p.ph)*.7;
+    let x,y;
+    if(e<0){ // до нажатия: тихая пыль
+      x=p.sx*W+Math.sin(T*.4+p.ph)*18;y=p.sy*H+Math.cos(T*.35+p.ph)*18;ctx.globalAlpha=p.al*.25;
+    }else{
+      const q=ease(clamp((e-p.d)/2.4,0,1));
+      const bx=p.sx*W+Math.sin(T*.4+p.ph)*18,by=p.sy*H+Math.cos(T*.35+p.ph)*18;
+      x=bx+(tx-bx)*q;y=by+(ty-by)*q;ctx.globalAlpha=p.al*(.25+.75*q);
+    }
+    ctx.fillStyle=p.col;ctx.fillRect(x,y,p.sz,p.sz);
+  }
+  ctx.globalAlpha=1;
+  // лепестки и розы
+  ctx.globalCompositeOperation='source-over';
+  if(started&&!reduce){
+    acc+=dt*(e>3?15:6);while(acc>=1){acc--;if(fx.length<150)spawn();}
+  }
+  for(let i=fx.length-1;i>=0;i--){
+    const f=fx[i];f.age+=dt;f.x+=(f.vx+Math.sin(f.age*2+f.ph)*14)*dt;f.y+=f.vy*dt;f.rot+=f.vr*dt;
+    if(f.age>f.life||f.y<-30){fx.splice(i,1);continue;}drawFx(f);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- старт, текст, музыка ---------- */
+const lines=[...document.querySelectorAll('#poem p')];
+const showAt=[4.2,8.2,12.2,15.8,20.5];
+function begin(){
+  if(started)return;started=true;t0=performance.now();
+  document.getElementById('start').classList.add('gone');
+  lines.forEach((l,i)=>setTimeout(()=>l.classList.add('on'),showAt[i]*1000));
+  muteBtn.style.display='flex';
+  const p=song.play();if(p&&p.catch)p.catch(()=>{});
+  song.volume=0;let v=0;const iv=setInterval(()=>{v=Math.min(.85,v+.03);song.volume=v;if(v>=.85)clearInterval(iv);},120);
+}
+document.getElementById('start').addEventListener('click',begin);
+muteBtn.addEventListener('click',()=>{
+  if(song.paused){song.play().catch(()=>{});muteBtn.classList.remove('off');}
+  else{song.pause();muteBtn.classList.add('off');}
+});
+// пока файла песни нет рядом со страницей — можно выбрать её из телефона
+song.addEventListener('error',()=>{pick.style.display='block';muteBtn.style.display='none';});
+pick.querySelector('input').addEventListener('change',ev=>{
+  const f=ev.target.files[0];if(!f)return;
+  song.src=URL.createObjectURL(f);song.play().catch(()=>{});
+  pick.style.display='none';muteBtn.style.display='flex';
+});
+if(reduce){lines.forEach(l=>l.classList.add('on'));}
+})();
+</script>
+</body>
+</html>
